@@ -1,0 +1,23 @@
+{
+  "google_api_key": "",
+  "provider": "lmstudio",
+  "openai_api_key": "",
+  "openai_model": "gpt-4o-mini",
+  "lmstudio_base_url": "http://localhost:1234/v1",
+  "lmstudio_model": "qwen2.5:7b-instruct",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_model": "qwen2.5:7b-instruct",
+  "prefs": { "remember_last": true, "dark_mode": true },
+  "crawler": {
+    "enabled": true, "headless": true, "max_hops": 2,
+    "allowed_paths": ["/about","/team","/contact","/our-story","/meet-the-team","/reviews","/testimonials"],
+    "per_site_delay_ms": 1200,
+    "user_agent": "LeadProspector/1.0"
+  },
+  "network": {
+    "max_retries": 5, "base_backoff_ms": 300, "max_backoff_ms": 6000, "jitter_ms": 250, "timeout_sec": 25
+  },
+  "chat": { "max_history": 8 },
+  "default_radius_miles": 5,
+  "max_results": 50
+}

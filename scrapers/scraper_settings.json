@@ -1,0 +1,6 @@
+{
+  "query": "roofing",
+  "location": "ashby de la zouch",
+  "radius_miles": 2,
+  "max_results": 20
+}
