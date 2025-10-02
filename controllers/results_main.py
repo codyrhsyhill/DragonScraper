@@ -1,5 +1,8 @@
 import json, os
-from ai.ai_engine import AIEngine
+try:
+    from ai.ai_engine import AIEngine
+except Exception:
+    AIEngine = None
 from utils.dedupe import merge_duplicates
 
 IGNORE_FILE = "ignored_leads.json"
@@ -7,7 +10,7 @@ IGNORE_FILE = "ignored_leads.json"
 class ResultsController:
     def __init__(self, status_callback):
         self.status_callback = status_callback
-        self.ai_engine = AIEngine()
+        self.ai_engine = AIEngine() if AIEngine else type('Shim', (), {'chat': lambda *_: 'AI unavailable', 'train': lambda *_: 'AI unavailable', 'summarize': lambda *_: 'AI unavailable'})()
         self._ignored_ids = set()
         self._load_ignored()
 

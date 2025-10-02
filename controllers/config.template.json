@@ -1,0 +1,21 @@
+{
+  "google_api_key": "",
+  "provider": "ollama",
+  "lmstudio_base_url": "http://localhost:1234/v1",
+  "lmstudio_model": "qwen2.5:7b-instruct",
+  "ollama_base_url": "http://localhost:11434",
+  "ollama_model": "qwen2.5:7b-instruct",
+  "prefs": {
+    "remember_last": true,
+    "dark_mode": true
+  },
+  "default_radius_miles": 5,
+  "max_results": 50,
+  "osm": {
+    "timeout_sec": 14,
+    "tile_radius_m": 2000,
+    "max_tiles": 8,
+    "fallback_wide_types": false,
+    "cache_ttl_hours": 24
+  }
+}

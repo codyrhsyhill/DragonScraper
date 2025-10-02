@@ -1,10 +1,19 @@
 import os
-from ai.ai_engine import AIEngine
+try:
+    try:
+    from ai.ai_engine import AIEngine
+except Exception:
+    AIEngine = None
+from ai.training_store import TrainingStore
+from ai.profile_engine import build_profile
+except Exception:
+    AIEngine = None
 
 class TrainAIController:
     def __init__(self, status_callback):
         self.status_callback = status_callback
-        self.ai = AIEngine()
+        self.ai = AIEngine() if AIEngine else type('Shim', (), {'train': lambda *_: 'AI unavailable', 'chat': lambda *_: 'AI unavailable', 'summarize': lambda *_: 'AI unavailable'})()
+        self.store = TrainingStore()
         self.instructions_path = "ai_instructions.txt"
 
     def train_ai(self, leads, instructions_text=None):

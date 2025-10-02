@@ -1,114 +1,66 @@
 # scrapers/google_scraper.py
-import time
-import requests
-from typing import List, Dict, Any, Callable, Optional, Set
-from geopy.geocoders import Nominatim
+from typing import Dict, Any, Callable, List
+import time, requests
 
-UA = {"User-Agent": "LeadScraperV2/1.0 (GooglePlaces client)"}
+UA = {"User-Agent": "LeadScraperV2/1.7 (+https://local.app)"}
 
-
-def _coords(location: str):
-    txt = (location or "").strip()
-    if "," in txt:
-        try:
-            lat, lon = map(float, [p.strip() for p in txt.split(",", 1)])
-            return (lat, lon)
-        except Exception:
-            pass
-    try:
-        geo = Nominatim(user_agent="lead-scraper-v2-g")
-        loc = geo.geocode(txt, timeout=8)
-        if loc:
-            return (loc.latitude, loc.longitude)
-    except Exception:
-        pass
+def _geocode(location: str, api_key: str):
+    url = "https://maps.googleapis.com/maps/api/geocode/json"
+    r = requests.get(url, params={"address": location, "key": api_key}, headers=UA, timeout=15)
+    r.raise_for_status()
+    js = r.json()
+    if js.get("results"):
+        g = js["results"][0]["geometry"]["location"]
+        return g["lat"], g["lng"]
     return None
 
-
-def _lead_from_place(p: Dict[str, Any]) -> Dict[str, Any]:
-    g = p.get
-    name = g("name", "")
-    addr = g("formatted_address") or g("vicinity") or ""
-    loc = (g("geometry") or {}).get("location") or {}
-    lat = loc.get("lat")
-    lon = loc.get("lng")
-    website = ""  # TextSearch doesn't include website; enrichment may discover it
-    return {
-        "source": "GOOGLE",
-        "name": name,
-        "address": addr,
-        "lat": lat,
-        "lon": lon,
-        "website": website,
-        "phones": [],
-        "emails": [],
-    }
-
-
-def search_google(
-    query: str,
-    location: str,
-    radius_m: int,
-    api_key: str,
-    status_cb: Callable[[str], None] = lambda s: None,
-    yield_cb: Optional[Callable[[Dict[str, Any]], None]] = None,
-    stop_evt=None,
-) -> List[Dict[str, Any]]:
+def search_google(query: str, location: str, radius_m: int, api_key: str,
+                  status_cb: Callable[[str], None],
+                  yield_cb: Callable[[Dict[str, Any]], None],
+                  stop_evt) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
     if not api_key:
-        status_cb("[GOOGLE] No API key; skipping Google Places.")
-        return []
+        status_cb("[GOOGLE] Missing API key."); return rows
 
-    pos = _coords(location)
-    if not pos:
-        status_cb("[GOOGLE] Geocoding failed.")
-        return []
-
-    lat, lon = pos
-    status_cb(f"[GOOGLE] Text Search '{query}' within {int(radius_m/1609.344)} miles...")
+    # Text Search with location bias
+    center = _geocode(location, api_key)
+    if not center:
+        status_cb("[GOOGLE] Could not geocode center."); return rows
+    lat, lon = center
+    radius = min(int(radius_m), 50000)  # API cap
 
     url = "https://maps.googleapis.com/maps/api/place/textsearch/json"
-    params = {
-        "query": query,
-        "location": f"{lat},{lon}",
-        "radius": radius_m,
-        "key": api_key,
-    }
+    params = {"query": query, "location": f"{lat},{lon}", "radius": radius, "key": api_key}
 
-    out: List[Dict[str, Any]] = []
-    seen_place_ids: Set[str] = set()
     page = 0
-
     while True:
-        if stop_evt and stop_evt.is_set():
-            break
+        if stop_evt.is_set(): break
         r = requests.get(url, params=params, headers=UA, timeout=20)
         r.raise_for_status()
-        data = r.json()
-        results = data.get("results") or []
+        js = r.json()
+        res = js.get("results", []) or []
         page += 1
-        status_cb(f"[GOOGLE] Page {page}...")
+        status_cb(f"[GOOGLE] Page {page} → {len(res)} results")
+        for p in res:
+            if stop_evt.is_set(): break
+            name = p.get("name")
+            geom = p.get("geometry", {}).get("location", {})
+            L = {
+                "source": "GOOGLE",
+                "name": name,
+                "address": p.get("formatted_address") or "",
+                "lat": geom.get("lat"),
+                "lon": geom.get("lng"),
+                "website": "",  # Text Search doesn’t include website; enrichment will try
+                "status": "New",
+                "partial": True
+            }
+            rows.append(L); yield_cb(L)
 
-        for p in results:
-            if stop_evt and stop_evt.is_set():
-                break
-            pid = p.get("place_id")
-            if pid and pid in seen_place_ids:
-                continue
-            if pid:
-                seen_place_ids.add(pid)
-            L = _lead_from_place(p)
-            out.append(L)
-            if yield_cb:
-                try:
-                    yield_cb(L)  # stream each result
-                except Exception:
-                    pass
-
-        next_token = data.get("next_page_token")
-        if not next_token or (stop_evt and stop_evt.is_set()):
-            break
+        nxt = js.get("next_page_token")
+        if not nxt: break
+        params = {"pagetoken": nxt, "key": api_key}
         time.sleep(2.0)  # token activation delay
-        params = {"pagetoken": next_token, "key": api_key}
 
-    status_cb(f"[GOOGLE] Collected {len(out)} places.")
-    return out
+    status_cb(f"[GOOGLE] Collected {len(rows)} places.")
+    return rows

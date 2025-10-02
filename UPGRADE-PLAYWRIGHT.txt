@@ -1,0 +1,4 @@
+Run:
+.\.venv2\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m playwright install chromium
